@@ -221,7 +221,10 @@ function GryMod.SendReady()
 	return ok
 end
 
-hook.Add("InitPostEntity", "GryModClientReady", GryMod.SendReady)
+-- (a function of its own that returns nothing: a hook of InitPostEntity that returns a value stops the ones after it, see docs/compat.md)
+hook.Add("InitPostEntity", "GryModClientReady", function()
+	GryMod.SendReady()
+end)
 GryMod.SendReady() -- loaded again in a running game (does nothing before the level is loaded: there is no local player yet)
 
 -- The quick menu key goes down or up (+crysishud, -crysishud, or the key chosen with gry_menu_key): the menu is

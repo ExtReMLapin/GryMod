@@ -85,7 +85,10 @@ end
 
 -- ARC9 defines its function when its own files load, which may be after this one: asked again when the game is up.
 H.Install()
-hook.Add("InitPostEntity", "GryMod compat arc9 hud", H.Install)
+-- (a function of its own that returns nothing: a hook of InitPostEntity that returns a value stops the ones after it, see docs/compat.md)
+hook.Add("InitPostEntity", "GryMod compat arc9 hud", function()
+	H.Install()
+end)
 
 -- The wrappers of the HUDPaint hook (a hook loaded again must not take a wrapper for ARC9's own function).
 H.paintWrappers = H.paintWrappers or setmetatable({}, {__mode = "k"})
@@ -131,4 +134,7 @@ function H.InstallPaint()
 end
 
 H.InstallPaint()
-hook.Add("InitPostEntity", "GryMod compat arc9 hud paint", H.InstallPaint)
+-- (a function of its own that returns nothing: a hook of InitPostEntity that returns a value stops the ones after it, see docs/compat.md)
+hook.Add("InitPostEntity", "GryMod compat arc9 hud paint", function()
+	H.InstallPaint()
+end)

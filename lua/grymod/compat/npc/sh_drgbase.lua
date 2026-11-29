@@ -152,4 +152,7 @@ function D.Uninstall()
 end
 
 D.Install()
-hook.Add("InitPostEntity", "GryMod compat drgbase", D.Install)
+-- (a function of its own that returns nothing: a hook of InitPostEntity that returns a value stops the ones after it, see docs/compat.md)
+hook.Add("InitPostEntity", "GryMod compat drgbase", function()
+	D.Install()
+end)

@@ -228,6 +228,9 @@ a real simfphys car: a player named as the attacker of a car he does not sit in 
 3. Register through the public API. A reader that has to survive a hot reload takes a **key**: `GryMod.FlashHUD.AddFireModeResolver(fn, "compat.my_base")`
    replaces the earlier resolver of the same key instead of adding a second one.
 4. Add a test in `tests/` (a stand-in of the thing, the way the existing ones do it) and run `python tools/check_lua_syntax.py` and the loader test.
+5. **A hook on `InitPostEntity` must not return a value.** The game runs this event the way `hook.Call` does: a hook that returns something (even `false`) stops the chain, and every
+   hook registered after it, in GryMod and in every other addon, never runs. A function that answers "installed or not" (`Z.Install`, `H.Install`...) is never given to `hook.Add` as it is:
+   write `hook.Add("InitPostEntity", "my key", function() Install() end)`. `tests/sh_initpost_hooks_test.lua` checks it for every GryMod hook, in both realms.
 
 If your addon is the one that needs a patch, you do not need this folder: describe your weapon with `SWEP.GryHUD`, or register your entities from your own addon
 ([api.md](api.md), [weapons.md](weapons.md)). `compat/` is for what GryMod ships about things it does not own.
