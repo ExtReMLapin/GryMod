@@ -158,6 +158,96 @@ return {
 			end
 		},
 		{
+			-- fails when a left or right mouse click counts as a key (a player who clicks the picker because it looks like a button would bind the quick menu to the mouse button he just
+			-- pressed), or when a middle click, a side button or a keyboard key is refused as well
+			name = "IsClick is true for the left and right mouse buttons only",
+			func = function(state)
+				expect(GryMod.KeyBinder.IsClick(MOUSE_LEFT)).to.beTrue()
+				expect(GryMod.KeyBinder.IsClick(MOUSE_RIGHT)).to.beTrue()
+				expect(GryMod.KeyBinder.IsClick(MOUSE_MIDDLE)).to.beFalse()
+				expect(GryMod.KeyBinder.IsClick(MOUSE_4)).to.beFalse()
+				expect(GryMod.KeyBinder.IsClick(KEY_F7)).to.beFalse()
+				expect(GryMod.KeyBinder.IsClick(0)).to.beFalse()
+				expect(GryMod.KeyBinder.IsClick(nil)).to.beFalse()
+			end
+		},
+		{
+			-- fails when the modal prompt (it already waits for the key, so the first click the player makes on the picker is read as the key) saves that click as the key and closes, when it does
+			-- not say why nothing was taken, when it stops waiting after the refusal, or when the box does not say from the start that a key of the keyboard is wanted
+			name = "a click on the modal prompt's picker is not taken as the key: the prompt says so and keeps waiting; a keyboard key or a middle click is taken",
+			func = function(state)
+				make({modal = true, title = "Quick menu", text = "Press the key that opens the quick menu."})
+				made.ShowPrompt()
+
+				local binder, hint
+
+				for _, child in ipairs(made.panel:GetChildren()) do
+					if child.ClassName == "DBinder" then
+						binder = child
+					elseif child.ClassName == "DLabel" and string.find(child:GetText(), "keyboard", 1, true) then
+						hint = child
+					end
+				end
+
+				expect(binder ~= nil).to.beTrue()
+				expect(hint ~= nil).to.beTrue() -- said before any click: a key of the keyboard is wanted
+
+				for _, click in ipairs({MOUSE_LEFT, MOUSE_RIGHT}) do
+					binder:OnChange(click)
+					expect(made.Chosen()).to.equal(0)
+					expect(IsValid(made.panel)).to.beTrue()
+					expect(string.find(hint:GetText(), "click", 1, true) ~= nil).to.beTrue()
+
+					-- the picker waits again at its next frame (the engine ends the wait after calling OnChange)
+					binder.Trapping = false
+					binder:Think()
+					expect(binder.Trapping == true).to.beTrue()
+				end
+
+				binder:OnChange(KEY_F7)
+				expect(made.Chosen()).to.equal(KEY_F7)
+				expect(IsValid(made.panel)).to.beFalse()
+
+				-- a middle click is a real button of the mouse: taken
+				make({modal = true, title = "Quick menu", text = "Press the key that opens the quick menu."})
+				made.ShowPrompt()
+
+				for _, child in ipairs(made.panel:GetChildren()) do
+					if child.ClassName == "DBinder" then
+						child:OnChange(MOUSE_MIDDLE)
+					end
+				end
+
+				expect(made.Chosen()).to.equal(MOUSE_MIDDLE)
+			end
+		},
+		{
+			-- fails when the small prompt (the player clicks its picker, then presses) takes a second click as the key, or says nothing about it
+			name = "a click on the small prompt's picker is not taken as the key either, and the prompt says so",
+			func = function(state)
+				make({title = "Zoom keys", text = "Pick the zoom key."})
+				made.ShowPrompt()
+
+				local binder, label
+
+				for _, child in ipairs(made.panel:GetChildren()) do
+					if child.ClassName == "DBinder" then
+						binder = child
+					elseif child.ClassName == "DLabel" then
+						label = child
+					end
+				end
+
+				binder:OnChange(MOUSE_LEFT)
+				expect(made.Chosen()).to.equal(0)
+				expect(IsValid(made.panel)).to.beTrue()
+				expect(string.find(label:GetText(), "click", 1, true) ~= nil).to.beTrue()
+
+				binder:OnChange(KEY_F7)
+				expect(made.Chosen()).to.equal(KEY_F7)
+			end
+		},
+		{
 			-- fails when the modal prompt has no way for a player to say "stop asking" (the owner: "even if I did not bind, go away": it is saved), when that choice does not silence
 			-- the prompt at the next spawn, or when an optional second key (the binoculars' zoom) is not offered in the same prompt
 			name = "a modal prompt can offer a second, optional key and a \"do not ask again\" box: ticking it is saved and the prompt stays away",

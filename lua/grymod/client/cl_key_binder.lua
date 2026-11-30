@@ -75,6 +75,14 @@ function Binder.ConflictText(code, command)
 	return nil
 end
 
+-- A left or right click is never taken as a key by a prompt: the picker looks like a button, so a player clicks it (and the engine's key
+-- picker would read that click as the key: the quick menu would open on the mouse button he just pressed). The other mouse buttons count.
+Binder.CLICK_HINT = "A mouse click is not a key: press a key on your keyboard."
+
+function Binder.IsClick(code)
+	return code == MOUSE_LEFT or code == MOUSE_RIGHT
+end
+
 -- The first reason a press must be refused, from the facts of the situation (pause, console, cursor, focusPanel, typing, focus), or nil.
 -- Pure. The binoculars refuse in these cases too (SuitZoom.Reason), the quick menu cancels in them.
 function Binder.Blocked(sit)
@@ -265,7 +273,7 @@ function Binder.New(options)
 	-- for the key (the player presses the key he wants, no click needed) and a Later button (asked again at the next spawn).
 	local function showModalPrompt()
 		local extraKey = options.extra and options.extra() or nil
-		local w, h = math.min(560, ScrW() - 40), extraKey and 380 or 290
+		local w, h = math.min(560, ScrW() - 40), extraKey and 400 or 310
 		local frame = vgui.Create("DFrame")
 
 		frame:SetTitle(options.title)
@@ -297,7 +305,38 @@ function Binder.New(options)
 
 		binder:SetSize(w - 40, 36)
 		binder:SetPos(20, top)
-		binder.OnChange = function(_, code)
+
+		-- said before any click: the picker already waits, a click on it is not a key (it looks like a button, and a click was the first thing players did)
+		local hint = vgui.Create("DLabel", frame)
+
+		hint:SetText("Press a key on your keyboard now. Clicking this box does not choose a key.")
+		hint:SetTextColor(Color(200, 200, 200))
+		hint:SetPos(20, top + 40)
+		hint:SetWide(w - 40)
+
+		-- the engine ends the wait after calling OnChange: the picker waits again at its next frame
+		local rearm = false
+		local think = binder.Think
+
+		binder.Think = function(self)
+			think(self)
+
+			if rearm then
+				rearm = false
+				self:DoClick()
+			end
+		end
+
+		binder.OnChange = function(self, code)
+			if Binder.IsClick(code) then
+				hint:SetText(Binder.CLICK_HINT)
+				hint:SetTextColor(Color(255, 120, 120))
+				self.m_iSelectedNumber = 0
+				rearm = true
+
+				return
+			end
+
 			-- the prompt stays up when the second key is still to be asked: only a quick menu key that was taken closes it, after the optional key had its chance
 			if Key.SetKey(code, extraKey ~= nil) and extraKey == nil then
 				Key.HidePrompt()
@@ -309,21 +348,27 @@ function Binder.New(options)
 			local extraLabel = vgui.Create("DLabel", frame)
 
 			extraLabel:SetText(options.extraLabel or "Another key (optional)")
-			extraLabel:SetPos(20, top + 50)
+			extraLabel:SetPos(20, top + 70)
 			extraLabel:SizeToContents()
 
 			local second = vgui.Create("DBinder", frame)
 
 			second:SetSize(w - 40, 32)
-			second:SetPos(20, top + 72)
+			second:SetPos(20, top + 92)
 			local warning = vgui.Create("DLabel", frame)
 
 			warning:SetText("")
 			warning:SetTextColor(Color(255, 120, 120))
-			warning:SetPos(20, top + 106)
+			warning:SetPos(20, top + 126)
 			warning:SetWide(w - 40)
 
 			second.OnChange = function(_, code)
+				if Binder.IsClick(code) then
+					warning:SetText(Binder.CLICK_HINT)
+
+					return
+				end
+
 				-- a key that the second key must not be (the game's own zoom key for the binoculars' zoom): not taken, and said
 				if options.extraRefuse and code and code > 0 and options.extraRefuse(code) then
 					warning:SetText(options.extraRefuseText or "That key cannot be used here.")
@@ -402,7 +447,15 @@ function Binder.New(options)
 		local binder = vgui.Create("DBinder", frame)
 		binder:SetSize(220, 28)
 		binder:SetPos(10, 88)
-		binder.OnChange = function(_, code)
+		binder.OnChange = function(self, code)
+			if Binder.IsClick(code) then
+				label:SetText(Binder.CLICK_HINT)
+				self.m_iSelectedNumber = 0
+				self:UpdateText()
+
+				return
+			end
+
 			Key.SetKey(code)
 		end
 
