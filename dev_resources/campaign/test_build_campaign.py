@@ -271,6 +271,8 @@ class ShippedData(unittest.TestCase):
     def files(self):
         out = []
         for game in sorted(os.listdir(DATA)):
+            if not os.path.isdir(os.path.join(DATA, game)):
+                continue  # a README next to the game folders is not a game
             for f in sorted(os.listdir(os.path.join(DATA, game))):
                 out.append((game, f[:-4], os.path.join(DATA, game, f).replace('\\', '/')))
         return out
